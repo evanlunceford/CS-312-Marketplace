@@ -42,6 +42,29 @@ function getInitials(name) {
     .toUpperCase();
 }
 
+// Listing photo that falls back to a placeholder when there is no image or it fails to load
+function ListingThumbnail({ imagePath, title }) {
+  const [hasFailed, setHasFailed] = useState(false);
+
+  if (!imagePath || hasFailed) {
+    return (
+      <div className="profile-listing-placeholder">
+        {hasFailed ? "Image unavailable" : "No photo"}
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={imagePath}
+      alt={title}
+      className="profile-listing-image"
+      loading="lazy"
+      onError={() => setHasFailed(true)}
+    />
+  );
+}
+
 // One rating figure in the stats row: the average, its stars and how many reviews it is based on
 function RatingStat({ label, average, count }) {
   return (
@@ -437,7 +460,7 @@ function ProfileContent({
             />
 
             <label htmlFor="profile-bio">
-              Biography
+              Bio <span className="profile-optional">(optional)</span>
             </label>
 
             <textarea
@@ -478,10 +501,15 @@ function ProfileContent({
           <div className="profile-about">
             <h2>About</h2>
 
-            <p className="profile-bio">
-              {profile.bio ||
-                "This user has not added a biography."}
-            </p>
+            {profile.bio ? (
+              <p className="profile-bio">{profile.bio}</p>
+            ) : (
+              <p className="profile-muted">
+                {isOwnProfile
+                  ? "You haven't written a bio yet. Use Edit Profile to tell buyers what you sell and where you meet up."
+                  : `${profile.name} hasn't written a bio yet.`}
+              </p>
+            )}
           </div>
         )}
 
@@ -503,7 +531,7 @@ function ProfileContent({
             count={ratings.buyerReviewCount ?? 0}
           />
 
-          {isOwnProfile && !transactionError && (
+          {isOwnProfile && !transactionError && !isLoadingTransactions && (
             <>
               <div className="profile-stat">
                 <strong>{sales.length}</strong>
@@ -538,17 +566,10 @@ function ProfileContent({
                 to={`/listings/${listing.id}`}
                 className="profile-listing"
               >
-                {listing.image_path ? (
-                  <img
-                    src={listing.image_path}
-                    alt={listing.title}
-                    className="profile-listing-image"
-                  />
-                ) : (
-                  <div className="profile-listing-placeholder">
-                    No image available
-                  </div>
-                )}
+                <ListingThumbnail
+                  imagePath={listing.image_path}
+                  title={listing.title}
+                />
 
                 <div className="profile-listing-content">
                   <h3>{listing.title}</h3>

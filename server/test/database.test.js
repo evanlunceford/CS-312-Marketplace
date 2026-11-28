@@ -121,6 +121,14 @@ test("database migrations, authentication, listing CRUD and reviews", {
       body: { listingId: listing.body.data.id, buyerId: "buyer_1" } });
     assert.equal(sale.status, 201);
     const reviewsPath = "/transactions/" + sale.body.transaction.id + "/reviews";
+    const soldCommentsPath = "/listings/" + listing.body.data.id + "/comments";
+    assert.equal((await request(soldCommentsPath, { method: "POST", cookie: buyerCookie, body: { content: "Still available?" } })).status, 409);
+    assert.equal((await request(soldCommentsPath, { cookie: buyerCookie })).status, 200);
+    const openListing = await request("/listings", { method: "POST", cookie: sellerCookie,
+      body: { title: "Chair", description: "Desk chair", price: "20.00", category: "Furniture" } });
+    const openComment = await request("/listings/" + openListing.body.data.id + "/comments", { method: "POST", cookie: buyerCookie, body: { content: " Is pickup on Friday ok? " } });
+    assert.equal(openComment.status, 201);
+    assert.equal(openComment.body.comment.content, "Is pickup on Friday ok?");
 
     const buyerReview = await request(reviewsPath, { method: "POST", cookie: buyerCookie, body: { rating: 5, comment: "  Great seller  " } });
     assert.equal(buyerReview.status, 201);

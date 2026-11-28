@@ -1,0 +1,152 @@
+.comment-section {
+  margin-top: var(--spacing-large);
+}
+
+.comment-section-title {
+  margin: 0 0 var(--spacing-medium);
+  font-size: var(--font-size-large);
+}
+
+.comment-section-count {
+  color: var(--color-text-muted);
+  font-weight: normal;
+}
+
+.comment-section-message {
+  margin: 0 0 var(--spacing-medium);
+  color: var(--color-text-muted);
+}
+
+.comment-section-error {
+  margin: 0 0 var(--spacing-medium);
+  color: var(--color-danger);
+}
+
+.comment-section-list {
+  margin: 0 0 var(--spacing-medium);
+  padding: 0;
+  list-style: none;
+}
+
+.comment-section-item {
+  padding: var(--spacing-medium) 0;
+  border-top: 1px solid var(--color-border);
+  overflow-wrap: anywhere;
+}
+
+.comment-section-item:last-child {
+  border-bottom: 1px solid var(--color-border);
+}
+
+.comment-section-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--spacing-small);
+  margin: 0;
+  font-size: var(--font-size-small);
+}
+
+.comment-section-author {
+  font-weight: 600;
+}
+
+/* Flat tint with a text label, so the seller stands out without relying on color */
+.comment-section-seller-tag {
+  padding: 0 var(--spacing-small);
+  background: var(--color-primary-surface);
+  border-radius: var(--border-radius-small);
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.comment-section-time {
+  color: var(--color-text-muted);
+}
+
+.comment-section-content {
+  margin: var(--spacing-xsmall) 0 0;
+  white-space: pre-wrap;
+}
+
+.comment-section-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xsmall);
+}
+
+.comment-section-label {
+  font-size: var(--font-size-small);
+  font-weight: 600;
+}
+
+.comment-section-input {
+  width: 100%;
+  padding: var(--spacing-small) var(--spacing-medium);
+  border: 1px solid var(--color-border);
+  border-radius: var(--border-radius-medium);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  resize: vertical;
+}
+
+.comment-section-input:hover {
+  border-color: var(--color-text-muted);
+}
+
+.comment-section-input-invalid,
+.comment-section-input-invalid:hover {
+  border-color: var(--color-danger);
+  border-width: 2px;
+}
+
+.comment-section-field-error {
+  margin: 0;
+  padding-left: var(--spacing-small);
+  border-left: 3px solid var(--color-danger);
+  color: var(--color-danger);
+  font-size: var(--font-size-small);
+}
+
+.comment-section-form-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-medium);
+  margin-top: var(--spacing-xsmall);
+}
+
+.comment-section-counter {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.comment-section-button {
+  padding: var(--spacing-small) var(--spacing-medium);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  border: none;
+  border-radius: var(--border-radius-medium);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.comment-section-button:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+}
+
+.comment-section-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.comment-section-closed {
+  margin: 0;
+  padding: var(--spacing-small) var(--spacing-medium);
+  background: var(--color-surface-muted);
+  border-radius: var(--border-radius-medium);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}

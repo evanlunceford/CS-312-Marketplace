@@ -92,14 +92,22 @@ export async function createComment(
     );
   }
 
-  // Verify that the listing exists
-  const exists = await commentRepository.listingExists(id);
+  // Verify that the listing exists and is still open for questions
+  const listingStatus = await commentRepository.findListingStatus(id);
 
-  if (!exists) {
+  if (listingStatus === null) {
     throw new HttpError(
       404,
       action,
       "listing does not exist"
+    );
+  }
+
+  if (listingStatus !== "active") {
+    throw new HttpError(
+      409,
+      action,
+      "comments are closed because this listing is no longer active"
     );
   }
 

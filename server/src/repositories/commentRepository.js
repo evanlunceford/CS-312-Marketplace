@@ -12,6 +12,18 @@ export async function listingExists(listingId) {
   return result.rowCount === 1;
 }
 
+// Retrieve a listing's status, or null if the listing does not exist
+export async function findListingStatus(listingId) {
+  const result = await pool.query(
+    `SELECT status
+     FROM listings
+     WHERE id = $1`,
+    [listingId]
+  );
+
+  return result.rows[0]?.status ?? null;
+}
+
 // Retrieve all comments for a listing
 export async function findCommentsByListingId(listingId) {
   const result = await pool.query(

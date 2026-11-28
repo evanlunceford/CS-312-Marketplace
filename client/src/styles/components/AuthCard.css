@@ -1,19 +1,120 @@
+.auth-card-page {
+  max-width: 26rem;
+  margin: 0 auto;
+  padding: var(--spacing-large) var(--spacing-medium);
+}
+
+.auth-card-brand {
+  margin: 0 0 var(--spacing-medium);
+  color: var(--color-primary);
+  font-size: var(--font-size-large);
+  font-weight: 700;
+}
+
 .auth-card {
-  max-width: 400px;
-  margin: var(--spacing-large) auto;
   padding: var(--spacing-large);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--border-radius-medium);
+  border-radius: var(--border-radius-large);
 }
 
 .auth-card-title {
-  font-size: var(--font-size-large);
   margin: 0 0 var(--spacing-medium);
+  font-size: var(--font-size-xlarge);
 }
 
+/* The colored stripe and tinted box mark the error even without color vision */
 .auth-card-error {
+  margin: 0 0 var(--spacing-medium);
+  padding: var(--spacing-small) var(--spacing-medium);
+  background: var(--color-danger-surface);
+  border-left: 4px solid var(--color-danger);
+  border-radius: var(--border-radius-small);
   color: var(--color-danger);
   font-size: var(--font-size-small);
-  margin: 0 0 var(--spacing-medium);
+}
+
+.auth-card-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-medium);
+}
+
+.auth-card-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xsmall);
+}
+
+.auth-card-label {
+  font-size: var(--font-size-small);
+  font-weight: 600;
+}
+
+.auth-card-input {
+  width: 100%;
+  padding: var(--spacing-small) var(--spacing-medium);
+  border: 1px solid var(--color-border);
+  border-radius: var(--border-radius-medium);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.auth-card-input:hover {
+  border-color: var(--color-text-muted);
+}
+
+.auth-card-input:focus-visible {
+  border-color: var(--color-focus);
+  outline-offset: 0;
+}
+
+.auth-card-hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.auth-card-button {
+  margin-top: var(--spacing-small);
+  padding: var(--spacing-small) var(--spacing-medium);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  border: none;
+  border-radius: var(--border-radius-medium);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.auth-card-button:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+}
+
+.auth-card-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.auth-card-switch {
+  margin: var(--spacing-large) 0 0;
+  padding-top: var(--spacing-medium);
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.auth-card-switch a {
+  font-weight: 600;
+}
+
+@media (max-width: 480px) {
+  .auth-card-page {
+    padding: var(--spacing-medium) var(--spacing-small);
+  }
+
+  .auth-card {
+    padding: var(--spacing-medium);
+  }
 }
