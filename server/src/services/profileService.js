@@ -1,4 +1,5 @@
 import * as profileRepository from "../repositories/profileRepository.js";
+import * as reviewRepository from "../repositories/reviewRepository.js";
 import { HttpError } from "../utils/httpError.js";
 
 const USER_ID_PATTERN = /^[A-Za-z0-9_]{3,30}$/;
@@ -24,13 +25,15 @@ export async function getProfile(userId) {
     throw new HttpError(404, action, "user does not exist");
   }
 
-  const listings = await profileRepository.findListingsByUserId(
-    profile.userId
-  );
+  const [listings, ratings] = await Promise.all([
+    profileRepository.findListingsByUserId(profile.userId),
+    reviewRepository.findRatingSummaryByUserId(profile.userId)
+  ]);
 
   return {
     ...profile,
-    listings
+    listings,
+    ratings
   };
 }
 
@@ -101,12 +104,14 @@ export async function updateProfile(userId, body) {
     throw new HttpError(500, action, "profile was not saved correctly");
   }
 
-  const listings = await profileRepository.findListingsByUserId(
-    updatedProfile.userId
-  );
+  const [listings, ratings] = await Promise.all([
+    profileRepository.findListingsByUserId(updatedProfile.userId),
+    reviewRepository.findRatingSummaryByUserId(updatedProfile.userId)
+  ]);
 
   return {
     ...updatedProfile,
-    listings
+    listings,
+    ratings
   };
 }

@@ -5,6 +5,7 @@ import { profileRoutes } from "./profileRoutes.js";
 import { transactionRoutes } from "./transactionRoutes.js";
 import { imageRoutes } from "./imageRoutes.js";
 import { commentRoutes } from "./commentRoutes.js";
+import { reviewRoutes } from "./reviewRoutes.js";
 
 import listingRoutes from "./listingRoutes.js";
 
@@ -17,3 +18,4 @@ apiRoutes.use("/profiles", profileRoutes);
 apiRoutes.use("/transactions", transactionRoutes);
 apiRoutes.use("/listings", imageRoutes);
 apiRoutes.use("/listings", commentRoutes);
+apiRoutes.use(reviewRoutes);

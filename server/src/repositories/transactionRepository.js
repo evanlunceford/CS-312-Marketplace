@@ -97,7 +97,7 @@ export async function markListingSold(client, listingId) {
   return result.rows[0] ?? null;
 }
 
-// Retrieve transactions involving a user
+// Retrieve transactions involving a user, with the ID of their own review (null if not reviewed yet)
 export async function findTransactionsByUserId(userId) {
   const result = await pool.query(
     `SELECT
@@ -109,11 +109,15 @@ export async function findTransactionsByUserId(userId) {
        t.created_at AS "createdAt",
        l.title AS "listingTitle",
        b.name AS "buyerName",
-       s.name AS "sellerName"
+       s.name AS "sellerName",
+       my_review.id AS "myReviewId"
      FROM transactions t
      JOIN listings l ON t.listing_id = l.id
      JOIN users b ON t.buyer_id = b.user_id
      JOIN users s ON t.seller_id = s.user_id
+     LEFT JOIN reviews my_review
+       ON my_review.transaction_id = t.id
+      AND my_review.reviewer_id = $1
      WHERE t.buyer_id = $1 OR t.seller_id = $1
      ORDER BY t.created_at DESC, t.id DESC`,
     [userId]

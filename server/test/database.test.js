@@ -3,8 +3,9 @@ import { test } from "node:test";
 import { once } from "node:events";
 import { execFileSync } from "node:child_process";
 import pg from "pg";
+import { readdirSync } from "node:fs";
 
-test("database migrations, authentication and listing CRUD", {
+test("database migrations, authentication, listing CRUD and reviews", {
   skip: process.env.MARKETPLACE_TEST_DATABASE !== "1" && "Set MARKETPLACE_TEST_DATABASE=1 with PG connection settings to test a disposable database",
 }, async t => {
   const admin = new pg.Client({ database: "postgres" });
@@ -45,7 +46,8 @@ test("database migrations, authentication and listing CRUD", {
   let listingId;
   await t.test("health and migrations are healthy and repeatable", async () => {
     assert.equal((await request("/health")).status, 200);
-    assert.equal((await pool.query("SELECT * FROM schema_migrations")).rowCount, 4);
+    const migrationCount = readdirSync(new URL("../src/db/migrations/", import.meta.url)).filter(file => file.endsWith(".sql")).length;
+    assert.equal((await pool.query("SELECT * FROM schema_migrations")).rowCount, migrationCount);
   });
   await t.test("signup, duplicate accounts, invalid input and password verification", async () => {
     const signup = await request("/auth/signup", { method: "POST", body: seller });
@@ -107,5 +109,55 @@ test("database migrations, authentication and listing CRUD", {
     const signin = await request("/auth/signin", { method: "POST", body: seller });
     await pool.query("UPDATE sessions SET expires_at = NOW() - INTERVAL '1 day'");
     assert.equal((await request("/auth/me", { cookie: signin.cookie })).status, 401);
+  });
+  await t.test("transaction participants review each other once and ratings are summarized", async () => {
+    const sellerCookie = (await request("/auth/signin", { method: "POST", body: seller })).cookie;
+    const buyerCookie = (await request("/auth/signin", { method: "POST", body: { userId: "Buyer_1", password: seller.password } })).cookie;
+    const strangerCookie = (await request("/auth/signup", { method: "POST",
+      body: { ...seller, userId: "Stranger_1", email: "stranger@example.com" } })).cookie;
+    const listing = await request("/listings", { method: "POST", cookie: sellerCookie,
+      body: { title: "Lamp", description: "Desk lamp", price: "8.00", category: "Furniture" } });
+    const sale = await request("/transactions", { method: "POST", cookie: sellerCookie,
+      body: { listingId: listing.body.data.id, buyerId: "buyer_1" } });
+    assert.equal(sale.status, 201);
+    const reviewsPath = "/transactions/" + sale.body.transaction.id + "/reviews";
+
+    const buyerReview = await request(reviewsPath, { method: "POST", cookie: buyerCookie, body: { rating: 5, comment: "  Great seller  " } });
+    assert.equal(buyerReview.status, 201);
+    assert.equal(buyerReview.body.review.revieweeId, seller.userId);
+    assert.equal(buyerReview.body.review.revieweeRole, "seller");
+    assert.equal(buyerReview.body.review.comment, "Great seller");
+    assert.equal((await request(reviewsPath, { method: "POST", cookie: buyerCookie, body: { rating: 4 } })).status, 409);
+    assert.equal((await request(reviewsPath, { method: "POST", cookie: strangerCookie, body: { rating: 1 } })).status, 403);
+    assert.equal((await request("/transactions/2147483647/reviews", { method: "POST", cookie: buyerCookie, body: { rating: 5 } })).status, 404);
+    for (const rating of [0, 6, 2.5, "5"]) {
+      assert.equal((await request(reviewsPath, { method: "POST", cookie: sellerCookie, body: { rating } })).status, 400);
+    }
+    const sellerReview = await request(reviewsPath, { method: "POST", cookie: sellerCookie, body: { rating: 3 } });
+    assert.equal(sellerReview.status, 201);
+    assert.equal(sellerReview.body.review.revieweeRole, "buyer");
+    assert.equal((await request(reviewsPath, { cookie: strangerCookie })).body.reviews.length, 2);
+
+    const sellerReviews = await request("/profiles/seller_1/reviews", { cookie: strangerCookie });
+    assert.equal(sellerReviews.status, 200);
+    assert.equal(sellerReviews.body.reviews.length, 1);
+    assert.deepEqual(sellerReviews.body.summary, { reviewCount: 1, averageRating: 5, sellerReviewCount: 1,
+      sellerAverageRating: 5, buyerReviewCount: 0, buyerAverageRating: null });
+    assert.equal((await request("/profiles/Buyer_1", { cookie: strangerCookie })).body.profile.ratings.buyerAverageRating, 3);
+    assert.equal((await request("/profiles/nobody_here/reviews", { cookie: strangerCookie })).status, 404);
+    const buyerHistory = await request("/transactions/me", { cookie: buyerCookie });
+    assert.equal(buyerHistory.body.transactions[0].myReviewId, buyerReview.body.review.id);
+
+    const reviewPath = "/reviews/" + buyerReview.body.review.id;
+    assert.equal((await request(reviewPath, { method: "PATCH", cookie: sellerCookie, body: { rating: 1 } })).status, 403);
+    assert.equal((await request(reviewPath, { method: "PATCH", cookie: buyerCookie, body: { rating: 7 } })).status, 400);
+    const edited = await request(reviewPath, { method: "PATCH", cookie: buyerCookie, body: { rating: 4 } });
+    assert.equal(edited.status, 200);
+    assert.equal(edited.body.review.rating, 4);
+    assert.equal(edited.body.review.comment, "Great seller");
+    assert.equal((await request(reviewPath, { method: "DELETE", cookie: strangerCookie })).status, 403);
+    assert.equal((await request(reviewPath, { method: "DELETE", cookie: buyerCookie })).status, 204);
+    assert.equal((await request(reviewPath, { method: "DELETE", cookie: buyerCookie })).status, 404);
+    assert.equal((await request("/profiles/Seller_1/reviews", { cookie: buyerCookie })).body.summary.averageRating, null);
   });
 });
