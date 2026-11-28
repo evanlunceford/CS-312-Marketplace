@@ -1,0 +1,14 @@
+.star-rating {
+  display: inline-flex;
+  gap: 1px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.star-rating-star {
+  color: var(--color-text-muted);
+}
+
+.star-rating-star-filled {
+  color: var(--color-rating);
+}

@@ -8,7 +8,17 @@ body {
   margin: 0;
   font-family: var(--font-family-base);
   font-size: var(--font-size-base);
+  line-height: 1.5;
   color: var(--color-text);
   background: var(--color-background);
 }
 
+a {
+  color: var(--color-primary);
+}
+
+/* One visible focus ring for every interactive element */
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}

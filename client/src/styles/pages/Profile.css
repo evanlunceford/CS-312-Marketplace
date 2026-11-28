@@ -24,7 +24,7 @@
 .profile-card {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-large);
+  border-radius: var(--border-radius-large);
   padding: var(--spacing-large);
   margin-bottom: var(--spacing-large);
 }
@@ -44,14 +44,15 @@
   align-items: center;
   justify-content: center;
   background: var(--color-primary);
-  color: var(--color-surface);
+  color: var(--color-on-primary);
   border-radius: 50%;
-  font-size: 1.75rem;
+  font-size: var(--font-size-xlarge);
   font-weight: bold;
 }
 
+/* Wide enough for a full name; on narrow screens the edit button wraps below instead */
 .profile-identity {
-  flex: 1;
+  flex: 1 1 12rem;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -61,13 +62,13 @@
 }
 
 .profile-username {
-  color: var(--color-muted);
+  color: var(--color-text-muted);
   margin: var(--spacing-small) 0;
 }
 
 .profile-muted {
-  color: var(--color-muted);
-  font-size: 0.9rem;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
 }
 
 .profile-about {
@@ -98,28 +99,36 @@
 }
 
 .profile-stat strong {
-  font-size: 1.5rem;
+  font-size: var(--font-size-xlarge);
+  line-height: 1;
 }
 
-.profile-stat span {
-  color: var(--color-muted);
+.profile-stat > span {
+  color: var(--color-text-muted);
+}
+
+.profile-rating-detail {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-small);
+  font-size: var(--font-size-small);
 }
 
 .profile-button,
 .profile-button-secondary {
   padding: var(--spacing-small) var(--spacing-medium);
   border: 1px solid transparent;
-  border-radius: var(--radius-medium);
+  border-radius: var(--border-radius-medium);
   cursor: pointer;
   font: inherit;
 }
 
 .profile-button {
   background: var(--color-primary);
-  color: var(--color-surface);
+  color: var(--color-on-primary);
 }
 
-.profile-button:hover {
+.profile-button:hover:not(:disabled) {
   background: var(--color-primary-hover);
 }
 
@@ -127,6 +136,15 @@
   background: var(--color-surface);
   color: var(--color-text);
   border-color: var(--color-border);
+}
+
+.profile-button-secondary:hover:not(:disabled) {
+  border-color: var(--color-primary);
+}
+
+.profile-button-small {
+  padding: var(--spacing-xsmall) var(--spacing-small);
+  font-size: var(--font-size-small);
 }
 
 .profile-button:disabled,
@@ -151,7 +169,7 @@
   width: 100%;
   padding: var(--spacing-small);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-small);
+  border-radius: var(--border-radius-small);
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
@@ -180,7 +198,7 @@
   display: block;
   min-width: 0;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-medium);
+  border-radius: var(--border-radius-medium);
   overflow: hidden;
 }
 
@@ -208,8 +226,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--color-background);
-  color: var(--color-muted);
+  background: var(--color-surface-muted);
+  color: var(--color-text-muted);
 }
 
 .profile-listing-content {
@@ -222,7 +240,7 @@
 }
 
 .profile-listing-price {
-  font-size: 1.2rem;
+  font-size: var(--font-size-large);
   font-weight: bold;
 }
 
@@ -232,7 +250,7 @@
 }
 
 .profile-status-other {
-  color: var(--color-muted);
+  color: var(--color-text-muted);
   text-transform: capitalize;
 }
 
@@ -241,13 +259,34 @@
 }
 
 .profile-transaction {
+  padding: var(--spacing-medium) 0;
+  border-bottom: 1px solid var(--color-border);
+  overflow-wrap: anywhere;
+}
+
+.profile-transaction-summary {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: var(--spacing-medium);
-  padding: var(--spacing-medium) 0;
-  border-bottom: 1px solid var(--color-border);
-  overflow-wrap: anywhere;
+}
+
+.profile-transaction-summary p {
+  margin: var(--spacing-xsmall) 0 0;
+}
+
+.profile-transaction-review {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--spacing-small);
+  margin-top: var(--spacing-small);
+}
+
+.profile-transaction-review .profile-success,
+.profile-transaction-review .profile-error {
+  margin: 0;
+  font-size: var(--font-size-small);
 }
 
 .profile-transaction:last-child {
@@ -293,7 +332,7 @@
     gap: var(--spacing-medium);
   }
 
-  .profile-transaction {
+  .profile-transaction-summary {
     align-items: flex-start;
   }
 }

@@ -1,0 +1,159 @@
+.review-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-small);
+  margin-top: var(--spacing-medium);
+  padding: var(--spacing-medium);
+  background: var(--color-background);
+  border-radius: var(--border-radius-medium);
+}
+
+.review-form-title {
+  margin: 0;
+  font-size: var(--font-size-base);
+}
+
+.review-form-error {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: var(--font-size-small);
+}
+
+.review-form-rating {
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+
+.review-form-label {
+  padding: 0;
+  font-size: var(--font-size-small);
+  font-weight: 600;
+}
+
+.review-form-optional {
+  color: var(--color-text-muted);
+  font-weight: normal;
+}
+
+.review-form-stars {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--spacing-xsmall);
+  margin-top: var(--spacing-xsmall);
+}
+
+.review-form-star {
+  position: relative;
+}
+
+/* The radio stays in the page for keyboard and screen readers; the label draws the star */
+.review-form-star-input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.review-form-star-label {
+  display: block;
+  padding: 0 var(--spacing-xsmall);
+  border-radius: var(--border-radius-small);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xlarge);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.review-form-star-label-filled {
+  color: var(--color-rating);
+}
+
+.review-form-star-input:focus-visible + .review-form-star-label {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.review-form-rating:disabled .review-form-star-label {
+  cursor: not-allowed;
+}
+
+.review-form-rating-text {
+  margin-left: var(--spacing-small);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.review-form-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.review-form-comment {
+  width: 100%;
+  padding: var(--spacing-small);
+  border: 1px solid var(--color-border);
+  border-radius: var(--border-radius-small);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  resize: vertical;
+}
+
+.review-form-count {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.review-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-small);
+}
+
+.review-form-button-primary,
+.review-form-button-secondary,
+.review-form-button-danger {
+  padding: var(--spacing-small) var(--spacing-medium);
+  border: 1px solid transparent;
+  border-radius: var(--border-radius-medium);
+  font: inherit;
+  cursor: pointer;
+}
+
+.review-form-button-primary {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.review-form-button-primary:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+}
+
+.review-form-button-secondary {
+  background: var(--color-surface);
+  border-color: var(--color-border);
+  color: var(--color-text);
+}
+
+/* Delete sits apart from save and cancel, and is outlined rather than filled */
+.review-form-button-danger {
+  margin-left: auto;
+  background: transparent;
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.review-form-button-primary:disabled,
+.review-form-button-secondary:disabled,
+.review-form-button-danger:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

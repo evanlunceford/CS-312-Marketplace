@@ -4,6 +4,10 @@ import { useAuth } from "../context/AuthContext.jsx";
 import { getErrorMessage } from "../api/httpClient.js";
 import * as profileApi from "../api/profileApi.js";
 import * as transactionApi from "../api/transactionApi.js";
+import * as reviewApi from "../api/reviewApi.js";
+import StarRating from "../components/StarRating.jsx";
+import ReviewForm from "../components/ReviewForm.jsx";
+import ReviewList from "../components/ReviewList.jsx";
 import "../styles/pages/Profile.css";
 
 // Format a date for display
@@ -36,6 +40,132 @@ function getInitials(name) {
     .map((word) => word[0])
     .join("")
     .toUpperCase();
+}
+
+// One rating figure in the stats row: the average, its stars and how many reviews it is based on
+function RatingStat({ label, average, count }) {
+  return (
+    <div className="profile-stat">
+      <strong>{count > 0 ? average.toFixed(1) : "–"}</strong>
+      <span>{label}</span>
+      {count > 0 ? (
+        <span className="profile-rating-detail">
+          <StarRating value={average} />
+          {count} {count === 1 ? "review" : "reviews"}
+        </span>
+      ) : (
+        <span className="profile-rating-detail">No reviews yet</span>
+      )}
+    </div>
+  );
+}
+
+// Lets the signed-in user review the other person in one of their transactions,
+// or edit and delete the review they already left.
+function TransactionReview({ transaction, isSale, onReviewChange }) {
+  const [mode, setMode] = useState("closed");
+  const [existingReview, setExistingReview] = useState(null);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [statusMessage, setStatusMessage] = useState("");
+
+  const otherPartyName = isSale ? transaction.buyerName : transaction.sellerName;
+  const otherPartyRole = isSale ? "buyer" : "seller";
+  const hasReviewed = transaction.myReviewId != null;
+
+  async function openForm() {
+    setErrorMessage("");
+    setStatusMessage("");
+
+    if (!hasReviewed) {
+      setExistingReview(null);
+      setMode("open");
+      return;
+    }
+
+    // Load the review being edited so its rating and comment can be prefilled
+    setMode("loading");
+
+    try {
+      const reviews = await reviewApi.getTransactionReviews(transaction.id);
+      const ownReview = reviews.find((review) => review.id === transaction.myReviewId);
+
+      if (!ownReview) {
+        throw new Error("your review could not be found");
+      }
+
+      setExistingReview(ownReview);
+      setMode("open");
+    } catch (error) {
+      setErrorMessage(
+        error.response ? getErrorMessage(error) : `Failed to load review: ${error.message}`
+      );
+      setMode("closed");
+    }
+  }
+
+  async function handleSubmit({ rating, comment }) {
+    if (existingReview) {
+      await reviewApi.updateReview(existingReview.id, { rating, comment });
+      setStatusMessage("Review updated.");
+    } else {
+      const review = await reviewApi.createReview(transaction.id, { rating, comment });
+      onReviewChange(transaction.id, review.id);
+      setStatusMessage("Review posted.");
+    }
+
+    setMode("closed");
+  }
+
+  async function handleDelete() {
+    await reviewApi.deleteReview(existingReview.id);
+    onReviewChange(transaction.id, null);
+    setExistingReview(null);
+    setStatusMessage("Review deleted.");
+    setMode("closed");
+  }
+
+  if (mode === "open") {
+    return (
+      <ReviewForm
+        title={`Review ${otherPartyName} as a ${otherPartyRole}`}
+        initialRating={existingReview?.rating}
+        initialComment={existingReview?.comment}
+        submitLabel={existingReview ? "Save review" : "Post review"}
+        onSubmit={handleSubmit}
+        onCancel={() => setMode("closed")}
+        onDelete={existingReview ? handleDelete : undefined}
+      />
+    );
+  }
+
+  return (
+    <div className="profile-transaction-review">
+      {hasReviewed && (
+        <span className="profile-muted">You reviewed this {isSale ? "sale" : "purchase"}.</span>
+      )}
+
+      <button
+        type="button"
+        className="profile-button-secondary profile-button-small"
+        disabled={mode === "loading"}
+        onClick={openForm}
+      >
+        {mode === "loading"
+          ? "Loading review..."
+          : hasReviewed
+            ? "Edit review"
+            : `Review ${otherPartyName}`}
+      </button>
+
+      {statusMessage && (
+        <span className="profile-success" role="status">{statusMessage}</span>
+      )}
+
+      {errorMessage && (
+        <span className="profile-error" role="alert">{errorMessage}</span>
+      )}
+    </div>
+  );
 }
 
 export default function Profile() {
@@ -75,6 +205,8 @@ function ProfileContent({
   const [error, setError] = useState("");
   const [transactionError, setTransactionError] =
     useState("");
+  const [isLoadingTransactions, setIsLoadingTransactions] =
+    useState(isOwnProfile);
   const [success, setSuccess] = useState("");
 
   // Load the requested profile
@@ -134,6 +266,10 @@ function ProfileContent({
       } catch (error) {
         if (!cancelled) {
           setTransactionError(getErrorMessage(error));
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoadingTransactions(false);
         }
       }
     }
@@ -201,6 +337,18 @@ function ProfileContent({
   }
 
   const listings = profile.listings ?? [];
+  const ratings = profile.ratings ?? {};
+
+  // Remember which transactions the user has reviewed after posting or deleting
+  function handleReviewChange(transactionId, reviewId) {
+    setTransactions((current) =>
+      current.map((transaction) =>
+        transaction.id === transactionId
+          ? { ...transaction, myReviewId: reviewId }
+          : transaction
+      )
+    );
+  }
 
   const sales = transactions.filter(
     (transaction) =>
@@ -343,6 +491,18 @@ function ProfileContent({
             <span>Listings</span>
           </div>
 
+          <RatingStat
+            label="Seller rating"
+            average={ratings.sellerAverageRating}
+            count={ratings.sellerReviewCount ?? 0}
+          />
+
+          <RatingStat
+            label="Buyer rating"
+            average={ratings.buyerAverageRating}
+            count={ratings.buyerReviewCount ?? 0}
+          />
+
           {isOwnProfile && !transactionError && (
             <>
               <div className="profile-stat">
@@ -417,11 +577,28 @@ function ProfileContent({
         )}
       </section>
 
+      <section className="profile-card">
+        <h2>Reviews</h2>
+
+        <ReviewList
+          userId={profile.userId}
+          emptyMessage={
+            isOwnProfile
+              ? "No reviews yet. People you buy from or sell to can review you after a sale."
+              : `${profile.name} has no reviews yet.`
+          }
+        />
+      </section>
+
       {isOwnProfile && (
         <section className="profile-card">
           <h2>Transaction History</h2>
 
-          {transactionError ? (
+          {isLoadingTransactions ? (
+            <p className="profile-muted" role="status">
+              Loading transactions...
+            </p>
+          ) : transactionError ? (
             <p className="profile-error">
               {transactionError}
             </p>
@@ -441,46 +618,54 @@ function ProfileContent({
                     className="profile-transaction"
                     key={transaction.id}
                   >
-                    <div>
-                      <Link
-                        to={`/listings/${transaction.listingId}`}
-                      >
-                        {transaction.listingTitle}
-                      </Link>
-
-                      <p className="profile-muted">
-                        {isSale
-                          ? "Sold to "
-                          : "Purchased from "}
-
+                    <div className="profile-transaction-summary">
+                      <div>
                         <Link
-                          to={`/profiles/${
-                            isSale
-                              ? transaction.buyerId
-                              : transaction.sellerId
-                          }`}
+                          to={`/listings/${transaction.listingId}`}
                         >
-                          {isSale
-                            ? transaction.buyerName
-                            : transaction.sellerName}
+                          {transaction.listingTitle}
                         </Link>
-                      </p>
-
-                      <p className="profile-muted">
-                        {formatDate(transaction.createdAt)}
-                      </p>
+  
+                        <p className="profile-muted">
+                          {isSale
+                            ? "Sold to "
+                            : "Purchased from "}
+  
+                          <Link
+                            to={`/profiles/${
+                              isSale
+                                ? transaction.buyerId
+                                : transaction.sellerId
+                            }`}
+                          >
+                            {isSale
+                              ? transaction.buyerName
+                              : transaction.sellerName}
+                          </Link>
+                        </p>
+  
+                        <p className="profile-muted">
+                          {formatDate(transaction.createdAt)}
+                        </p>
+                      </div>
+  
+                      <div
+                        className={
+                          isSale
+                            ? "profile-transaction-sale"
+                            : "profile-transaction-purchase"
+                        }
+                      >
+                        {isSale ? "+" : "-"}
+                        {formatPrice(transaction.salePrice)}
+                      </div>
                     </div>
 
-                    <div
-                      className={
-                        isSale
-                          ? "profile-transaction-sale"
-                          : "profile-transaction-purchase"
-                      }
-                    >
-                      {isSale ? "+" : "-"}
-                      {formatPrice(transaction.salePrice)}
-                    </div>
+                    <TransactionReview
+                      transaction={transaction}
+                      isSale={isSale}
+                      onReviewChange={handleReviewChange}
+                    />
                   </div>
                 );
               })}
