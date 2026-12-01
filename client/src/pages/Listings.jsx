@@ -1,84 +1,258 @@
-import { useEffect, useState } from 'react';
-import { listingApi } from '../api/listingApi.js';
-import { getErrorMessage } from '../api/httpClient.js';
-import { useAuth } from '../context/AuthContext.jsx';
+import { useEffect, useState } from "react";
+import { Link } from "react-router";
+import { listingApi } from "../api/listingApi.js";
+import { getErrorMessage } from "../api/httpClient.js";
+import ListingCard from "../components/ListingCard.jsx";
+import "../styles/pages/Listings.css";
 
 export default function Listings() {
   const [listings, setListings] = useState([]);
-  const [form, setForm] = useState({ title: '', description: '', price: '', category: '' });
-  const [error, setError] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const { currentUser: user } = useAuth();
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState("");
+  const [status, setStatus] = useState("active");
+  const [sort, setSort] = useState("newest");
 
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  // Retrieve listings from the server
   useEffect(() => {
+    let cancelled = false;
+
+    async function loadListings() {
+      try {
+        const response = await listingApi.getAll();
+
+        if (!cancelled) {
+          setListings(response.data);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setError(getErrorMessage(error));
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    }
+
     loadListings();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  const loadListings = async () => {
-    try {
-      const res = await listingApi.getAll();
-      setListings(res.data);
-      setError('');
-    } catch (err) {
-      setError(getErrorMessage(err));
-    }
-  };
+  // Generate categories from existing listings
+  const categories = [
+    ...new Set(listings.map(listing => listing.category))
+  ].sort((first, second) => first.localeCompare(second));
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (isSubmitting) return;
-    setIsSubmitting(true);
-    setError('');
-    try {
-      await listingApi.create(form);
-      setForm({ title: '', description: '', price: '', category: '' });
-      await loadListings();
-    } catch (err) {
-      setError(getErrorMessage(err));
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+  const normalizedSearch = search.trim().toLowerCase();
 
-  const handleDelete = async (id) => {
-    try {
-      await listingApi.delete(id);
-      await loadListings();
-    } catch (err) {
-      setError(getErrorMessage(err));
+  // Filter listings using the selected options
+  const filteredListings = listings.filter(listing => {
+    const searchableText = [
+      listing.title,
+      listing.description,
+      listing.category,
+      listing.seller_name,
+      listing.user_id
+    ].join(" ").toLowerCase();
+
+    const matchesSearch =
+      searchableText.includes(normalizedSearch);
+
+    const matchesCategory =
+      !category || listing.category === category;
+
+    const matchesStatus =
+      status === "all" || listing.status === status;
+
+    return matchesSearch &&
+      matchesCategory &&
+      matchesStatus;
+  });
+
+  // Sort the filtered listings
+  filteredListings.sort((first, second) => {
+    switch (sort) {
+      case "price-low":
+        return Number(first.price) - Number(second.price);
+
+      case "price-high":
+        return Number(second.price) - Number(first.price);
+
+      case "oldest":
+        return new Date(first.created_at) -
+          new Date(second.created_at);
+
+      case "title":
+        return first.title.localeCompare(second.title);
+
+      default:
+        return new Date(second.created_at) -
+          new Date(first.created_at);
     }
-  };
+  });
+
+  // Restore the default filters
+  function clearFilters() {
+    setSearch("");
+    setCategory("");
+    setStatus("active");
+    setSort("newest");
+  }
 
   return (
-    <div className="listings-page" style={{ padding: '20px' }}>
-      <h2>Marketplace Listings</h2>
-      {error && <p style={{ color: 'red' }}>{error}</p>}
+    <main className="listings-page">
+      <header className="listings-header">
+        <div>
+          <h1>Explore Marketplace</h1>
 
-      {user && (
-        <form onSubmit={handleSubmit} style={{ marginBottom: '20px', display: 'flex', flexDirection: 'column', gap: '10px', maxWidth: '400px' }}>
-          <h3>Create New Listing</h3>
-          <input type="text" placeholder="Title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required />
-          <textarea placeholder="Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} required />
-          <input type="number" min="0" max="99999999.99" step="0.01" placeholder="Price" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} required />
-          <input type="text" placeholder="Category" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} required />
-          <button type="submit" disabled={isSubmitting}>{isSubmitting ? "Adding..." : "Add Listing"}</button>
-        </form>
+          <p>
+            Discover items, find great deals, and connect
+            with other sellers.
+          </p>
+        </div>
+
+        <Link
+          to="/listings/new"
+          className="listings-create-button"
+        >
+          + Sell an item
+        </Link>
+      </header>
+
+      <section
+        className="listings-filters"
+        aria-label="Listing filters"
+      >
+        <div className="listings-search">
+          <label htmlFor="listing-search">
+            Search marketplace
+          </label>
+
+          <input
+            id="listing-search"
+            type="search"
+            placeholder="Search items, categories or sellers..."
+            value={search}
+            onChange={event => setSearch(event.target.value)}
+          />
+        </div>
+
+        <div className="listings-filter-row">
+          <div className="listings-filter-field">
+            <label htmlFor="listing-category">Category</label>
+
+            <select
+              id="listing-category"
+              value={category}
+              onChange={event => setCategory(event.target.value)}
+            >
+              <option value="">All categories</option>
+
+              {categories.map(item => (
+                <option key={item} value={item}>
+                  {item}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="listings-filter-field">
+            <label htmlFor="listing-status">Availability</label>
+
+            <select
+              id="listing-status"
+              value={status}
+              onChange={event => setStatus(event.target.value)}
+            >
+              <option value="active">Available</option>
+              <option value="sold">Sold</option>
+              <option value="all">All listings</option>
+            </select>
+          </div>
+
+          <div className="listings-filter-field">
+            <label htmlFor="listing-sort">Sort by</label>
+
+            <select
+              id="listing-sort"
+              value={sort}
+              onChange={event => setSort(event.target.value)}
+            >
+              <option value="newest">Newest first</option>
+              <option value="oldest">Oldest first</option>
+              <option value="price-low">Price: low to high</option>
+              <option value="price-high">Price: high to low</option>
+              <option value="title">Title: A to Z</option>
+            </select>
+          </div>
+
+          <button
+            type="button"
+            className="listings-clear-button"
+            onClick={clearFilters}
+          >
+            Reset filters
+          </button>
+        </div>
+      </section>
+
+      {isLoading && (
+        <p className="listings-message" role="status">
+          Loading listings...
+        </p>
       )}
 
-      <div className="listing-grid">
-        {listings.map((item) => (
-          <div key={item.id} style={{ border: '1px solid #ccc', padding: '15px', marginBottom: '10px', borderRadius: '5px' }}>
-            <h4>{item.title}</h4>
-            <p>{item.description}</p>
-            <p><strong>Price:</strong> ${item.price}</p>
-            <p><strong>Category:</strong> {item.category}</p>
-            <p><strong>Seller:</strong> {item.seller_name}</p>
-            {user && user.userId === item.user_id && (
-              <button onClick={() => handleDelete(item.id)} style={{ background: 'red', color: 'white' }}>Delete</button>
-            )}
+      {error && (
+        <p className="listings-error" role="alert">
+          {error}
+        </p>
+      )}
+
+      {!isLoading && !error && (
+        <>
+          <div className="listings-results-header">
+            <p role="status">
+              {filteredListings.length}{" "}
+              {filteredListings.length === 1
+                ? "listing"
+                : "listings"} found
+            </p>
           </div>
-        ))}
-      </div>
-    </div>
+
+          {filteredListings.length > 0 ? (
+            <div className="listings-grid">
+              {filteredListings.map(listing => (
+                <ListingCard
+                  key={listing.id}
+                  listing={listing}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="listings-empty">
+              <h2>No listings found</h2>
+
+              <p>
+                Try changing your search or filter options.
+              </p>
+
+              <button
+                type="button"
+                className="listings-clear-button"
+                onClick={clearFilters}
+              >
+                Reset filters
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </main>
   );
 }

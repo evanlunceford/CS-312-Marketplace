@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import { useAuth } from "../context/AuthContext.jsx";
 import { getErrorMessage } from "../api/httpClient.js";
 import * as profileApi from "../api/profileApi.js";
@@ -218,6 +218,30 @@ function ProfileContent({
   const [profile, setProfile] = useState(null);
   const [transactions, setTransactions] = useState([]);
 
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const requestedTab = searchParams.get("tab");
+
+  const allowedTabs = isOwnProfile
+    ? ["listings", "purchases", "sales", "reviews"]
+    : ["listings", "reviews"];
+
+  const activeTab = allowedTabs.includes(requestedTab)
+    ? requestedTab
+    : "listings";
+
+  // Update the selected profile tab
+  function setActiveTab(tab) {
+    setSearchParams(previous => {
+      const updated = new URLSearchParams(previous);
+
+      updated.set("tab", tab);
+
+      return updated;
+    });
+  }
+  const [listingFilter, setListingFilter] = useState("all");
+
   const [name, setName] = useState("");
   const [bio, setBio] = useState("");
 
@@ -383,6 +407,47 @@ function ProfileContent({
       transaction.buyerId === currentUser.userId
   );
 
+  // Determine which tabs the current user can access
+const tabs = [
+  {
+    id: "listings",
+    label: "Listings",
+    count: listings.length
+  },
+
+  ...(isOwnProfile
+    ? [
+        {
+          id: "purchases",
+          label: "Purchases",
+          count: purchases.length
+        },
+        {
+          id: "sales",
+          label: "Sales",
+          count: sales.length
+        }
+      ]
+    : []),
+
+  {
+    id: "reviews",
+    label: "Reviews",
+    count: ratings.reviewCount ?? 0
+  }
+];
+
+// Filter the displayed listings
+const filteredListings = listings.filter(
+  listing =>
+    listingFilter === "all" ||
+    listing.status === listingFilter
+);
+
+// Select the appropriate transaction history
+const visibleTransactions =
+  activeTab === "sales" ? sales : purchases;
+
   return (
     <main className="profile-page">
       <nav className="profile-navigation">
@@ -546,154 +611,326 @@ function ProfileContent({
           )}
         </div>
       </section>
+      <nav
+  className="profile-tabs"
+  aria-label="Profile sections"
+>
+  {tabs.map(tab => (
+    <button
+      key={tab.id}
+      type="button"
+      className={`profile-tab ${
+        activeTab === tab.id
+          ? "profile-tab-active"
+          : ""
+      }`}
+      aria-pressed={activeTab === tab.id}
+      onClick={() => setActiveTab(tab.id)}
+    >
+      {tab.label}
 
-      <section className="profile-card">
-        <h2>
-          {isOwnProfile
-            ? "My Listings"
-            : `${profile.name}'s Listings`}
-        </h2>
-
-        {listings.length === 0 ? (
-          <p className="profile-muted">
-            No listings to display.
-          </p>
-        ) : (
-          <div className="profile-listings">
-            {listings.map((listing) => (
-              <Link
-                key={listing.id}
-                to={`/listings/${listing.id}`}
-                className="profile-listing"
-              >
-                <ListingThumbnail
-                  imagePath={listing.image_path}
-                  title={listing.title}
-                />
-
-                <div className="profile-listing-content">
-                  <h3>{listing.title}</h3>
-
-                  <p className="profile-listing-price">
-                    {formatPrice(listing.price)}
-                  </p>
-
-                  <p className="profile-muted">
-                    {listing.category}
-                  </p>
-
-                  <span
-                    className={
-                      listing.status === "active"
-                        ? "profile-status-active"
-                        : "profile-status-other"
-                    }
-                  >
-                    {listing.status}
-                  </span>
-                </div>
-              </Link>
-            ))}
-          </div>
-        )}
-      </section>
-
-      <section className="profile-card">
-        <h2>Reviews</h2>
-
-        <ReviewList
-          userId={profile.userId}
-          emptyMessage={
-            isOwnProfile
-              ? "No reviews yet. People you buy from or sell to can review you after a sale."
-              : `${profile.name} has no reviews yet.`
-          }
-        />
-      </section>
+      <span className="profile-tab-count">
+        {tab.count}
+      </span>
+    </button>
+  ))}
+</nav>
+      {activeTab === "listings" && (
+  <section className="profile-card">
+    <div className="profile-section-header">
+      <h2>
+        {isOwnProfile
+          ? "My Listings"
+          : `${profile.name}'s Listings`}
+      </h2>
 
       {isOwnProfile && (
-        <section className="profile-card">
-          <h2>Transaction History</h2>
+        <Link
+          to="/listings/new"
+          className="profile-button"
+        >
+          + New listing
+        </Link>
+      )}
+    </div>
 
-          {isLoadingTransactions ? (
-            <p className="profile-muted" role="status">
-              Loading transactions...
-            </p>
-          ) : transactionError ? (
-            <p className="profile-error">
-              {transactionError}
-            </p>
-          ) : transactions.length === 0 ? (
-            <p className="profile-muted">
-              No completed transactions.
-            </p>
-          ) : (
-            <div className="profile-transactions">
-              {transactions.map((transaction) => {
-                const isSale =
-                  transaction.sellerId ===
-                  currentUser.userId;
+    <div className="profile-listing-filters">
+      <label htmlFor="profile-listing-filter">
+        Availability
+      </label>
 
-                return (
-                  <div
-                    className="profile-transaction"
-                    key={transaction.id}
-                  >
-                    <div className="profile-transaction-summary">
-                      <div>
+      <select
+        id="profile-listing-filter"
+        value={listingFilter}
+        onChange={event =>
+          setListingFilter(event.target.value)
+        }
+      >
+        <option value="all">All listings</option>
+        <option value="active">Available</option>
+        <option value="sold">Sold</option>
+      </select>
+    </div>
+
+    {filteredListings.length === 0 ? (
+      <div className="profile-empty">
+        <h3>No listings to display</h3>
+
+        <p className="profile-muted">
+          {isOwnProfile
+            ? "Create a listing or change your filter."
+            : "This user has no matching listings."}
+        </p>
+
+        {isOwnProfile && (
+          <Link
+            to="/listings/new"
+            className="profile-button"
+          >
+            Sell an item
+          </Link>
+        )}
+      </div>
+    ) : (
+      <div className="profile-listings">
+        {filteredListings.map(listing => (
+          <Link
+            key={listing.id}
+            to={`/listings/${listing.id}`}
+            className="profile-listing"
+          >
+            <ListingThumbnail
+              imagePath={listing.image_path}
+              title={listing.title}
+            />
+
+            <div className="profile-listing-content">
+              <h3>{listing.title}</h3>
+
+              <p className="profile-listing-price">
+                {formatPrice(listing.price)}
+              </p>
+
+              <p className="profile-muted">
+                {listing.category}
+              </p>
+
+              <span
+                className={
+                  listing.status === "active"
+                    ? "profile-status-active"
+                    : "profile-status-other"
+                }
+              >
+                {listing.status === "active"
+                  ? "Available"
+                  : listing.status}
+              </span>
+            </div>
+          </Link>
+        ))}
+      </div>
+    )}
+  </section>
+)}
+
+      {activeTab === "reviews" && (
+  <section className="profile-card">
+    <div className="profile-section-header">
+      <h2>Reviews received</h2>
+
+      <span className="profile-muted">
+        {ratings.reviewCount ?? 0} reviews
+      </span>
+    </div>
+
+    <div className="profile-review-overview">
+      <RatingStat
+        label="Overall rating"
+        average={ratings.averageRating}
+        count={ratings.reviewCount ?? 0}
+      />
+
+      <RatingStat
+        label="Seller rating"
+        average={ratings.sellerAverageRating}
+        count={ratings.sellerReviewCount ?? 0}
+      />
+
+      <RatingStat
+        label="Buyer rating"
+        average={ratings.buyerAverageRating}
+        count={ratings.buyerReviewCount ?? 0}
+      />
+    </div>
+
+    <ReviewList
+      userId={profile.userId}
+      emptyMessage={
+        isOwnProfile
+          ? "No reviews yet. People you buy from or sell to can review you after a sale."
+          : `${profile.name} has no reviews yet.`
+      }
+    />
+  </section>
+)}
+
+      {isOwnProfile &&
+  (activeTab === "purchases" ||
+    activeTab === "sales") && (
+    <section className="profile-card">
+      <div className="profile-section-header">
+        <h2>
+          {activeTab === "sales"
+            ? "My Sales"
+            : "My Purchases"}
+        </h2>
+
+        {!isLoadingTransactions && !transactionError && (
+          <span className="profile-muted">
+            {visibleTransactions.length} completed
+          </span>
+        )}
+      </div>
+
+      {isLoadingTransactions ? (
+        <p className="profile-muted" role="status">
+          Loading transactions...
+        </p>
+      ) : transactionError ? (
+        <p className="profile-error" role="alert">
+          {transactionError}
+        </p>
+      ) : visibleTransactions.length === 0 ? (
+        <div className="profile-empty">
+          <h3>
+            {activeTab === "sales"
+              ? "No completed sales"
+              : "No completed purchases"}
+          </h3>
+
+          <p className="profile-muted">
+            {activeTab === "sales"
+              ? "Your completed sales will appear here."
+              : "Items you purchase will appear here."}
+          </p>
+
+          <Link
+            to={
+              activeTab === "sales"
+                ? "/listings/new"
+                : "/listings"
+            }
+            className="profile-button"
+          >
+            {activeTab === "sales"
+              ? "Sell an item"
+              : "Browse marketplace"}
+          </Link>
+        </div>
+      ) : (
+        <>
+          <div className="profile-transaction-total">
+            <span>
+              {activeTab === "sales"
+                ? "Total sales value"
+                : "Total purchase value"}
+            </span>
+
+            <strong>
+              {formatPrice(
+                visibleTransactions.reduce(
+                  (total, transaction) =>
+                    total + Number(transaction.salePrice),
+                  0
+                )
+              )}
+            </strong>
+
+            <span className="profile-muted">
+              Simulated transactions
+            </span>
+          </div>
+
+          <div className="profile-transactions">
+            {visibleTransactions.map(transaction => {
+              const isSale =
+                transaction.sellerId ===
+                currentUser.userId;
+
+              const otherUserId = isSale
+                ? transaction.buyerId
+                : transaction.sellerId;
+
+              const otherUserName = isSale
+                ? transaction.buyerName
+                : transaction.sellerName;
+
+              return (
+                <div
+                  className="profile-transaction"
+                  key={transaction.id}
+                >
+                  <div className="profile-transaction-summary">
+                    <div>
+                      <span className="profile-transaction-completed">
+                        Completed
+                      </span>
+
+                      <h3 className="profile-transaction-title">
                         <Link
                           to={`/listings/${transaction.listingId}`}
                         >
                           {transaction.listingTitle}
                         </Link>
-  
-                        <p className="profile-muted">
-                          {isSale
-                            ? "Sold to "
-                            : "Purchased from "}
-  
-                          <Link
-                            to={`/profiles/${
-                              isSale
-                                ? transaction.buyerId
-                                : transaction.sellerId
-                            }`}
-                          >
-                            {isSale
-                              ? transaction.buyerName
-                              : transaction.sellerName}
-                          </Link>
-                        </p>
-  
-                        <p className="profile-muted">
-                          {formatDate(transaction.createdAt)}
-                        </p>
-                      </div>
-  
-                      <div
-                        className={
-                          isSale
-                            ? "profile-transaction-sale"
-                            : "profile-transaction-purchase"
-                        }
-                      >
-                        {isSale ? "+" : "-"}
-                        {formatPrice(transaction.salePrice)}
-                      </div>
+                      </h3>
+
+                      <p className="profile-muted">
+                        {isSale
+                          ? "Sold to "
+                          : "Purchased from "}
+
+                        <Link
+                          to={`/profiles/${encodeURIComponent(otherUserId)}`}
+                        >
+                          {otherUserName}
+                        </Link>
+                      </p>
+
+                      <p className="profile-muted">
+                        {formatDate(transaction.createdAt)}
+                      </p>
+
+                      <p className="profile-muted">
+                        Transaction #{transaction.id}
+                      </p>
                     </div>
 
-                    <TransactionReview
-                      transaction={transaction}
-                      isSale={isSale}
-                      onReviewChange={handleReviewChange}
-                    />
+                    <div
+                      className={
+                        isSale
+                          ? "profile-transaction-sale"
+                          : "profile-transaction-purchase"
+                      }
+                    >
+                      {isSale ? "+" : "-"}
+                      {formatPrice(transaction.salePrice)}
+                    </div>
                   </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
+
+                  <TransactionReview
+                    transaction={transaction}
+                    isSale={isSale}
+                    onReviewChange={handleReviewChange}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        </>
       )}
+    </section>
+  )}
     </main>
   );
 }

@@ -30,11 +30,13 @@ function validateInput(data, action, partial = false) {
     }
     values.price = price;
   }
-  if (partial && data.status !== undefined) {
-    if (typeof data.status !== "string" || !data.status.trim() || data.status.trim().length > 50) {
-      throw new HttpError(400, action, "status must be nonempty text of at most 50 characters");
-    }
-    values.status = data.status.trim();
+  // Prevent direct modification of listing status
+  if (data.status !== undefined) {
+    throw new HttpError(
+      400,
+      action,
+      "listing status is managed by the transaction service"
+    );
   }
   if (partial && Object.keys(values).length === 0) {
     throw new HttpError(400, action, "at least one listing field is required");
@@ -57,19 +59,73 @@ export async function getListingById(id) {
 export async function createListing(userId, data) {
   return listingRepository.create({ userId, ...validateInput(data, "create listing") });
 }
+// Update an active listing owned by the user
 export async function updateListing(userId, listingId, data) {
   const action = "update listing";
   const listing = await requireListing(listingId, action);
-  if (listing.user_id !== userId) throw new HttpError(403, action, "you do not own this listing");
-  const updated = await listingRepository.update(listingId, validateInput(data, action, true));
-  if (!updated) throw new HttpError(404, action, "listing " + listingId + " no longer exists");
+
+  if (listing.user_id !== userId) {
+    throw new HttpError(
+      403,
+      action,
+      "you do not own this listing"
+    );
+  }
+
+  if (listing.status !== "active") {
+    throw new HttpError(
+      409,
+      action,
+      "only active listings can be updated"
+    );
+  }
+
+  const updated = await listingRepository.update(
+    listingId,
+    validateInput(data, action, true)
+  );
+
+  if (!updated) {
+    throw new HttpError(
+      409,
+      action,
+      "listing is no longer available for editing"
+    );
+  }
+
   return updated;
 }
+
+// Delete an active listing owned by the user
 export async function deleteListing(userId, listingId) {
   const action = "delete listing";
   const listing = await requireListing(listingId, action);
-  if (listing.user_id !== userId) throw new HttpError(403, action, "you do not own this listing");
+
+  if (listing.user_id !== userId) {
+    throw new HttpError(
+      403,
+      action,
+      "you do not own this listing"
+    );
+  }
+
+  if (listing.status !== "active") {
+    throw new HttpError(
+      409,
+      action,
+      "only active listings can be deleted"
+    );
+  }
+
   const removed = await listingRepository.delete(listingId);
-  if (!removed) throw new HttpError(404, action, "listing " + listingId + " no longer exists");
+
+  if (!removed) {
+    throw new HttpError(
+      409,
+      action,
+      "listing is no longer available for deletion"
+    );
+  }
+
   return removed;
 }

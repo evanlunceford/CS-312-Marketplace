@@ -1,50 +1,104 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { getHealth } from "../api/healthApi.js";
-import { getErrorMessage } from "../api/httpClient.js";
 import { useAuth } from "../context/AuthContext.jsx";
+import { listingApi } from "../api/listingApi.js";
+import { getErrorMessage } from "../api/httpClient.js";
+import ListingCard from "../components/ListingCard.jsx";
 import "../styles/pages/Home.css";
 
-// Placeholder landing page. It confirms the client, server and database are wired up
-// and shows who is signed in. Teammates replace the body with the listings browse view.
 export default function Home() {
-  const { currentUser, signOut } = useAuth();
-  const [healthMessage, setHealthMessage] = useState("Checking server...");
-  const [isHealthy, setIsHealthy] = useState(false);
-  const [signOutError, setSignOutError] = useState("");
+  const { currentUser } = useAuth();
 
-  async function handleSignOut() {
-    try {
-      setSignOutError("");
-      await signOut();
-    } catch (error) {
-      setSignOutError(getErrorMessage(error));
-    }
-  }
+  const [listings, setListings] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState("");
 
+  // Retrieve recent available listings
   useEffect(() => {
-    getHealth()
-      .then(() => {
-        setIsHealthy(true);
-        setHealthMessage("Server and database connected");
-      })
-      .catch((error) => setHealthMessage(getErrorMessage(error)));
+    async function loadListings() {
+      try {
+        const response = await listingApi.getAll();
+
+        const recent = response.data
+          .filter(listing => listing.status === "active")
+          .sort((a, b) =>
+            new Date(b.created_at) - new Date(a.created_at)
+          )
+          .slice(0, 4);
+
+        setListings(recent);
+      } catch (error) {
+        setError(getErrorMessage(error));
+      } finally {
+        setIsLoading(false);
+      }
+    }
+
+    loadListings();
   }, []);
 
   return (
     <main className="home-page">
-      <h1 className="home-title">Marketplace</h1>
-      <Link to="/listings">Browse listings</Link>
-      {signOutError && <p role="alert">{signOutError}</p>}
-      <p className="home-user">
-        Signed in as {currentUser.name} ({currentUser.userId}){" "}
-        <button className="home-sign-out-button" type="button" onClick={handleSignOut}>
-          Sign out
-        </button>
-      </p>
-      <p className={isHealthy ? "home-status home-status-healthy" : "home-status home-status-unhealthy"}>
-        {healthMessage}
-      </p>
+      <section className="home-hero">
+        <h1>Welcome, {currentUser.name}!</h1>
+
+        <p>
+          Buy, sell, and discover items in your community.
+        </p>
+
+        <div className="home-actions">
+          <Link to="/listings" className="home-button">
+            Browse Marketplace
+          </Link>
+
+          <Link
+            to="/listings/new"
+            className="home-button home-button-secondary"
+          >
+            Sell an Item
+          </Link>
+        </div>
+      </section>
+
+      <section className="home-section">
+        <div className="home-section-header">
+          <h2>Recently Added</h2>
+          <Link to="/listings">View all listings →</Link>
+        </div>
+
+        {isLoading && <p>Loading listings...</p>}
+
+        {error && (
+          <p className="home-error" role="alert">
+            {error}
+          </p>
+        )}
+
+        {!isLoading && !error && listings.length === 0 && (
+          <p>No available listings yet.</p>
+        )}
+
+        <div className="home-listings">
+          {listings.map(listing => (
+            <ListingCard
+              key={listing.id}
+              listing={listing}
+            />
+          ))}
+        </div>
+      </section>
+
+      <section className="home-section">
+        <h2>Your Account</h2>
+
+        <div className="home-account-links">
+          <Link to="/profile">My Profile</Link>
+          <Link to="/profile?tab=listings">My Listings</Link>
+          <Link to="/profile?tab=purchases">My Purchases</Link>
+          <Link to="/profile?tab=sales">My Sales</Link>
+          <Link to="/profile?tab=reviews">My Reviews</Link>
+        </div>
+      </section>
     </main>
   );
 }
