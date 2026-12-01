@@ -4,6 +4,13 @@ import { requireAuth } from "../middleware/authMiddleware.js";
 
 export const transactionRoutes = Router();
 
+// Purchase a listing
+transactionRoutes.post(
+  "/purchase",
+  requireAuth,
+  transactionController.purchaseListing
+);
+
 // Record a transaction
 transactionRoutes.post(
   "/",
@@ -24,3 +31,4 @@ transactionRoutes.get(
   requireAuth,
   transactionController.getTransaction
 );
+

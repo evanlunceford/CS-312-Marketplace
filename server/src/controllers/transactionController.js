@@ -31,3 +31,14 @@ export async function getTransaction(request, response) {
 
   response.json({ transaction });
 }
+
+// Purchase a listing as the authenticated buyer
+export async function purchaseListing(request, response) {
+  const transaction =
+    await transactionService.purchaseListing(
+      request.user.userId,
+      request.body
+    );
+
+  response.status(201).json({ transaction });
+}

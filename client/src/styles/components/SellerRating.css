@@ -1,0 +1,22 @@
+.seller-rating {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--spacing-xsmall);
+  font-size: var(--font-size-small);
+}
+
+.seller-rating-star {
+  color: var(--color-rating);
+  font-size: var(--font-size-large);
+}
+
+.seller-rating strong {
+  color: var(--color-text);
+}
+
+.seller-rating-count,
+.seller-rating-unrated {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}

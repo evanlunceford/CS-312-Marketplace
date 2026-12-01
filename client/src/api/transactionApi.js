@@ -27,3 +27,13 @@ export async function getTransaction(transactionId) {
 
   return response.data.transaction;
 }
+
+// Purchase a listing as the signed-in buyer
+export async function purchaseListing(listingId) {
+  const response = await httpClient.post(
+    "/transactions/purchase",
+    { listingId }
+  );
+
+  return response.data.transaction;
+}

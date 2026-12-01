@@ -19,31 +19,21 @@ function validateId(value, action, fieldName) {
   return Number(value);
 }
 
-// Record the sale of a listing
-export async function createTransaction(sellerId, body) {
-  const action = "record transaction";
-
-  // Validate the request body
+// Validate the request body
+function validateBody(body, action) {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     throw new HttpError(400, action, "invalid request body");
   }
+}
 
-  const listingId = validateId(
-    body.listingId,
-    action,
-    "listing ID"
-  );
-
-  const buyerId = body.buyerId;
-
-  // Validate the buyer ID
-  if (
-    typeof buyerId !== "string" ||
-    !USER_ID_PATTERN.test(buyerId)
-  ) {
-    throw new HttpError(400, action, "invalid buyer ID");
-  }
-
+// Complete a sale initiated by either participant
+async function completeSale({
+  listingId,
+  actorId,
+  requestedBuyerId,
+  initiatedBy,
+  action
+}) {
   try {
     return await transactionRepository.runInTransaction(
       async (client) => {
@@ -62,14 +52,26 @@ export async function createTransaction(sellerId, body) {
           );
         }
 
-        // Verify listing ownership
-        if (listing.user_id !== sellerId) {
+        // Retrieve the seller from the listing
+        const sellerId = listing.user_id;
+
+        // Verify ownership for seller-initiated transactions
+        if (
+          initiatedBy === "seller" &&
+          sellerId !== actorId
+        ) {
           throw new HttpError(
             403,
             action,
             "you do not own this listing"
           );
         }
+
+        // Determine the buyer based on who initiated the sale
+        const buyerId =
+          initiatedBy === "buyer"
+            ? actorId
+            : requestedBuyerId;
 
         // Check whether the listing has already been sold
         const existingTransaction =
@@ -86,7 +88,7 @@ export async function createTransaction(sellerId, body) {
           );
         }
 
-        // Verify that the listing is active
+        // Verify that the listing is available
         if (listing.status !== "active") {
           throw new HttpError(
             409,
@@ -95,7 +97,7 @@ export async function createTransaction(sellerId, body) {
           );
         }
 
-        // Check that the buyer exists
+        // Verify that the buyer exists
         const buyer =
           await transactionRepository.findUserById(
             client,
@@ -110,7 +112,7 @@ export async function createTransaction(sellerId, body) {
           );
         }
 
-        // Prevent users from buying their own listings
+        // Prevent users from purchasing their own listings
         if (buyer.userId === sellerId) {
           throw new HttpError(
             400,
@@ -119,7 +121,7 @@ export async function createTransaction(sellerId, body) {
           );
         }
 
-        // Record the transaction using the listing price
+        // Record the transaction using the database price
         const transaction =
           await transactionRepository.insertTransaction(
             client,
@@ -131,7 +133,7 @@ export async function createTransaction(sellerId, body) {
             }
           );
 
-        // Verify that the transaction was created correctly
+        // Verify that the transaction was saved correctly
         if (
           !transaction ||
           transaction.listingId !== listingId ||
@@ -153,7 +155,7 @@ export async function createTransaction(sellerId, body) {
             listingId
           );
 
-        // Verify the updated listing status
+        // Verify that the listing was marked as sold
         if (
           !updatedListing ||
           updatedListing.id !== listingId ||
@@ -184,6 +186,56 @@ export async function createTransaction(sellerId, body) {
 
     throw error;
   }
+}
+
+// Record a sale initiated by the seller
+export async function createTransaction(sellerId, body) {
+  const action = "record transaction";
+
+  validateBody(body, action);
+
+  const listingId = validateId(
+    body.listingId,
+    action,
+    "listing ID"
+  );
+
+  const buyerId = body.buyerId;
+
+  if (
+    typeof buyerId !== "string" ||
+    !USER_ID_PATTERN.test(buyerId)
+  ) {
+    throw new HttpError(400, action, "invalid buyer ID");
+  }
+
+  return await completeSale({
+    listingId,
+    actorId: sellerId,
+    requestedBuyerId: buyerId,
+    initiatedBy: "seller",
+    action
+  });
+}
+
+// Purchase a listing as the authenticated buyer
+export async function purchaseListing(buyerId, body) {
+  const action = "purchase listing";
+
+  validateBody(body, action);
+
+  const listingId = validateId(
+    body.listingId,
+    action,
+    "listing ID"
+  );
+
+  return await completeSale({
+    listingId,
+    actorId: buyerId,
+    initiatedBy: "buyer",
+    action
+  });
 }
 
 // Retrieve a user's purchase and sale history

@@ -81,12 +81,23 @@ test("database migrations, authentication, listing CRUD and reviews", {
     assert.equal(one.body.data.price, "12.50");
   });
   await t.test("owner can update and zero is a valid price", async () => {
-    const result = await request("/listings/" + listingId, { method: "PUT", cookie, body: { price: 0, status: "sold" } });
-    assert.equal(result.status, 200);
-    assert.equal(result.body.data.price, "0.00");
-    assert.equal(result.body.data.title, "Desk");
-    assert.equal(result.body.data.status, "sold");
+  const result = await request("/listings/" + listingId, {
+    method: "PUT",
+    cookie,
+    body: { price: 0 }
   });
+  assert.equal(result.status, 200);
+  assert.equal(result.body.data.price, "0.00");
+  assert.equal(result.body.data.title, "Desk");
+  assert.equal(result.body.data.status, "active");
+  const invalidUpdate = await request("/listings/" + listingId, {
+    method: "PUT",
+    cookie,
+    body: { status: "sold" }
+  });
+
+  assert.equal(invalidUpdate.status, 400);
+});
   await t.test("invalid edits, missing listings and nonowners return expected errors", async () => {
     const other = await request("/auth/signup", { method: "POST", body: { ...seller, userId: "Buyer_1", email: "buyer@example.com" } });
     for (const method of ["PUT", "DELETE"]) {
@@ -167,5 +178,111 @@ test("database migrations, authentication, listing CRUD and reviews", {
     assert.equal((await request(reviewPath, { method: "DELETE", cookie: buyerCookie })).status, 204);
     assert.equal((await request(reviewPath, { method: "DELETE", cookie: buyerCookie })).status, 404);
     assert.equal((await request("/profiles/Seller_1/reviews", { cookie: buyerCookie })).body.summary.averageRating, null);
+  });
+    await t.test("buyers can purchase listings exactly once", async () => {
+    const sellerCookie = (
+      await request("/auth/signin", {
+        method: "POST",
+        body: seller
+      })
+    ).cookie;
+    const buyerCookie = (
+      await request("/auth/signin", {
+        method: "POST",
+        body: {
+          userId: "Buyer_1",
+          password: seller.password
+        }
+      })
+    ).cookie;
+    const strangerCookie = (
+      await request("/auth/signin", {
+        method: "POST",
+        body: {
+          userId: "Stranger_1",
+          password: seller.password
+        }
+      })
+    ).cookie;
+    const listing = await request("/listings", {
+      method: "POST",
+      cookie: sellerCookie,
+      body: {
+        title: "Purchase Test",
+        description: "Testing buyer-initiated purchases",
+        price: "25.00",
+        category: "Electronics"
+      }
+    });
+    assert.equal(listing.status, 201);
+    const id = listing.body.data.id;
+    const unauthenticated = await request(
+      "/transactions/purchase",
+      {
+        method: "POST",
+        body: { listingId: id }
+      }
+    );
+    assert.equal(unauthenticated.status, 401);
+    const ownPurchase = await request(
+      "/transactions/purchase",
+      {
+        method: "POST",
+        cookie: sellerCookie,
+        body: { listingId: id }
+      }
+    );
+    assert.equal(ownPurchase.status, 400);
+    const attempts = await Promise.all([
+      request("/transactions/purchase", {
+        method: "POST",
+        cookie: buyerCookie,
+        body: { listingId: id }
+      }),
+      request("/transactions/purchase", {
+        method: "POST",
+        cookie: strangerCookie,
+        body: { listingId: id }
+      })
+    ]);
+    assert.deepEqual(
+      attempts.map(result => result.status).sort(),
+      [201, 409]
+    );
+    const successfulIndex = attempts.findIndex(
+      result => result.status === 201
+    );
+    const transaction =
+      attempts[successfulIndex].body.transaction;
+    const expectedBuyer =
+      successfulIndex === 0 ? "Buyer_1" : "Stranger_1";
+    assert.equal(transaction.listingId, id);
+    assert.equal(transaction.buyerId, expectedBuyer);
+    assert.equal(transaction.sellerId, seller.userId);
+    assert.equal(transaction.salePrice, "25.00");
+    const soldListing = await request("/listings/" + id);
+    assert.equal(soldListing.body.data.status, "sold");
+    const reactivation = await request("/listings/" + id, {
+      method: "PUT",
+      cookie: sellerCookie,
+      body: { status: "active" }
+    });
+    assert.equal(reactivation.status, 409);
+    const edit = await request("/listings/" + id, {
+      method: "PUT",
+      cookie: sellerCookie,
+      body: { price: 1 }
+    });
+    assert.equal(edit.status, 409);
+    const deletion = await request("/listings/" + id, {
+      method: "DELETE",
+      cookie: sellerCookie
+    });
+    assert.equal(deletion.status, 409);
+    const records = await pool.query(
+      "SELECT * FROM transactions WHERE listing_id = $1",
+      [id]
+    );
+    assert.equal(records.rowCount, 1);
   });
 });
